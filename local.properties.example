@@ -1,0 +1,20 @@
+## Modèle de configuration locale — NE JAMAIS VERSIONNER `local.properties` dans Git
+# Copiez les clés ci-dessous dans votre fichier local `local.properties` à la racine de `cgt-mobile-app/`.
+# Android Studio y ajoute déjà automatiquement `sdk.dir`.
+
+# Chemin vers le SDK Android (géré par Android Studio)
+# sdk.dir=C:\\Users\\VOTRE_UTILISATEUR\\AppData\\Local\\Android\\Sdk
+
+# URL de base du back-office WordPress en production
+cgt.baseUrl=https://cgt-fha.fr
+
+# Clé API Mobile pour l'extension cgt-wp-forms (en-tête HTTP X-CGT-App-Key)
+# À récupérer / régénérer dans : WordPress Admin > Formulaires UL > Réglages > section 5
+cgt.forms.apiKey=VOTRE_CLE_API_MOBILE_CGT_WP_FORMS
+
+# Optionnel : clé API pour cgt-wp-calendar (/push/register et /push/unregister)
+# Uniquement nécessaire si `requires_app_key=true` est activé sur le back-office Agenda.
+cgt.calendar.apiKey=
+
+# Note Firebase Cloud Messaging (FCM) :
+# Placez votre fichier `google-services.json` dans `androidApp/google-services.json` (ignoré par Git).

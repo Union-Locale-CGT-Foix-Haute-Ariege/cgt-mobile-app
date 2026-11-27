@@ -1,0 +1,822 @@
+{
+  "schema_version": "2.0.0",
+  "application": "cgt-mobile-app",
+  "organization": "Union Locale CGT Foix Haute-Ariège",
+  "production_base_url": "https://cgt-fha.fr",
+  "fallback_rest_route_prefix": "https://cgt-fha.fr/?rest_route=",
+  "ul_offline_defaults": {
+    "name": "Union Locale CGT Foix Haute-Ariège",
+    "address": "Espace Sabart, 10 Av. de l'Ayroule, 09400 Tarascon-sur-Ariège",
+    "phone": "07 60 49 64 69",
+    "phone_tel": "0760496469",
+    "email": "union-locale@cgt-fha.fr"
+  },
+  "out_of_scope_modules": [
+    "cgt-wp-mailing",
+    "cgt-wp-vote",
+    "cgt-nc-treso"
+  ],
+  "local_only_rgpd": {
+    "member_card_and_13_stamps": {
+      "storage": "local_only",
+      "network_sync": false,
+      "tax_calculator_rate": 0.66,
+      "reminders": "WorkManager local"
+    },
+    "adhesion_bank_data": {
+      "iban_collected": false,
+      "sepa_collected": false,
+      "allowed_payment_modes": [
+        "virement",
+        "cheque",
+        "especes"
+      ]
+    },
+    "embedded_offline_modules": [
+      "Livret & Urgence Juridique (premiers réflexes employeur, Conseillers du Salarié 09, fiches Mes Droits, lexique CGT/Multipros/CFESES)",
+      "Socle Espace Militant (boîte à outils élus/CFESES et déverrouillage local)"
+    ]
+  },
+  "apis": {
+    "wp_v2": {
+      "description": "API REST WordPress native pour les articles et catégories (Onglet 1 — Actus & Luttes)",
+      "base_url": "https://cgt-fha.fr/wp-json/wp/v2",
+      "auth": "public",
+      "endpoints": [
+        {
+          "id": "get_posts",
+          "method": "GET",
+          "path": "/posts",
+          "query_params": {
+            "_embed": {
+              "type": "boolean_flag",
+              "default": true,
+              "description": "Inclut wp:featuredmedia et wp:term dans _embedded"
+            },
+            "per_page": {
+              "type": "integer",
+              "min": 1,
+              "max": 100,
+              "default": 20
+            },
+            "page": {
+              "type": "integer",
+              "min": 1,
+              "default": 1
+            },
+            "categories": {
+              "type": "integer",
+              "required": false,
+              "description": "ID de catégorie WordPress"
+            },
+            "search": {
+              "type": "string",
+              "required": false
+            },
+            "_fields": {
+              "type": "string",
+              "required": false,
+              "description": "Optionnel pour filtrer les champs retournés"
+            }
+          },
+          "response_headers": [
+            "X-WP-Total",
+            "X-WP-TotalPages"
+          ],
+          "client_processing": [
+            "Décodage des entités HTML dans title.rendered et excerpt.rendered",
+            "Extraction de l'image à la une depuis _embedded['wp:featuredmedia']",
+            "Extraction des catégories depuis _embedded['wp:term']",
+            "Détection des liens PDF/tracts dans content.rendered pour le partage natif"
+          ]
+        },
+        {
+          "id": "get_post_by_id",
+          "method": "GET",
+          "path": "/posts/{id}",
+          "query_params": {
+            "_embed": {
+              "type": "boolean_flag",
+              "default": true
+            }
+          }
+        },
+        {
+          "id": "get_categories",
+          "method": "GET",
+          "path": "/categories",
+          "query_params": {
+            "hide_empty": {
+              "type": "boolean",
+              "default": true
+            },
+            "per_page": {
+              "type": "integer",
+              "default": 100
+            }
+          }
+        }
+      ]
+    },
+    "cgt_wp_calendar": {
+      "description": "Extension cgt-wp-calendar — Agenda & Notifications Push (Onglet 2 & Topics FCM)",
+      "source_doc": "Ressources/docs/MOBILE_API_AND_PUSH CALENDRIER.md",
+      "base_url": "https://cgt-fha.fr/wp-json/cgt-calendar/v1",
+      "fallback_rest_route": "https://cgt-fha.fr/?rest_route=/cgt-calendar/v1",
+      "offline_first_sync_flow": [
+        "1. Appeler GET /manifest au lancement/reprise",
+        "2. Comparer events_generation avec la valeur stockée localement",
+        "3. Si différent et première synchro : GET /events?include_past=false&per_page=100&page=1 puis mémoriser server_utc et events_generation",
+        "4. Si différent et synchro suivante : GET /events/sync?since={last_server_utc} pour traiter updated et deleted_ids"
+      ],
+      "endpoints": [
+        {
+          "id": "get_manifest",
+          "method": "GET",
+          "path": "/manifest",
+          "auth": "public",
+          "response_fields": [
+            "plugin_version",
+            "site_name",
+            "timezone",
+            "server_utc",
+            "events_generation",
+            "calendar_page_url",
+            "ics_feed_url",
+            "push_enabled",
+            "push_providers",
+            "requires_app_key",
+            "types"
+          ]
+        },
+        {
+          "id": "get_events",
+          "method": "GET",
+          "path": "/events",
+          "auth": "public",
+          "query_params": {
+            "page": {
+              "type": "integer",
+              "default": 1
+            },
+            "per_page": {
+              "type": "integer",
+              "min": 1,
+              "max": 100,
+              "default": 20
+            },
+            "from": {
+              "type": "string",
+              "default": "",
+              "description": "ISO-8601 ou YYYY-MM-DD"
+            },
+            "to": {
+              "type": "string",
+              "default": "",
+              "description": "ISO-8601 ou YYYY-MM-DD"
+            },
+            "include_past": {
+              "type": "boolean",
+              "default": false
+            },
+            "type": {
+              "type": "string",
+              "default": "",
+              "description": "Slug d'un terme cgt_event_type"
+            },
+            "audience": {
+              "type": "string",
+              "default": "",
+              "enum": [
+                "public",
+                "syndique"
+              ]
+            },
+            "status": {
+              "type": "string",
+              "default": "",
+              "enum": [
+                "scheduled",
+                "postponed",
+                "cancelled"
+              ]
+            },
+            "search": {
+              "type": "string",
+              "default": ""
+            },
+            "order": {
+              "type": "string",
+              "default": "asc",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          "response_headers": [
+            "X-WP-Total",
+            "X-WP-TotalPages"
+          ]
+        },
+        {
+          "id": "sync_events",
+          "method": "GET",
+          "path": "/events/sync",
+          "auth": "public",
+          "query_params": {
+            "since": {
+              "type": "string",
+              "format": "ISO-8601 UTC",
+              "required": true
+            }
+          },
+          "response_fields": [
+            "server_utc",
+            "events_generation",
+            "updated",
+            "deleted_ids"
+          ]
+        },
+        {
+          "id": "get_event_by_id",
+          "method": "GET",
+          "path": "/events/{id}",
+          "auth": "public",
+          "error_codes": {
+            "404": "cgt_cal_event_not_found"
+          }
+        },
+        {
+          "id": "get_types",
+          "method": "GET",
+          "path": "/types",
+          "auth": "public"
+        },
+        {
+          "id": "register_event",
+          "method": "POST",
+          "path": "/events/{id}/register",
+          "auth": "public",
+          "condition": "registration.enabled == true && registration.mode == \"internal\"",
+          "content_type": "application/json",
+          "request_fields": {
+            "full_name": {
+              "type": "string",
+              "required": true
+            },
+            "email": {
+              "type": "string",
+              "required": true
+            },
+            "phone": {
+              "type": "string",
+              "required": false
+            },
+            "union_or_company": {
+              "type": "string",
+              "required": false
+            },
+            "guests_count": {
+              "type": "integer",
+              "required": false,
+              "default": 1
+            },
+            "notes": {
+              "type": "string",
+              "required": false
+            }
+          },
+          "success_status": 201,
+          "success_fields": [
+            "registration_id",
+            "event_id",
+            "message",
+            "registered_count",
+            "remaining_seats"
+          ],
+          "error_codes": {
+            "400": [
+              "cgt_cal_invalid_name",
+              "cgt_cal_invalid_email",
+              "cgt_cal_registration_disabled",
+              "cgt_cal_event_cancelled"
+            ],
+            "409": [
+              "cgt_cal_duplicate_registration",
+              "cgt_cal_insufficient_seats",
+              "cgt_cal_registration_closed"
+            ],
+            "429": [
+              "cgt_cal_rate_limited"
+            ]
+          }
+        },
+        {
+          "id": "push_register",
+          "method": "POST",
+          "path": "/push/register",
+          "auth": "optional_header: X-CGT-App-Key (si manifest.requires_app_key == true)",
+          "content_type": "application/json",
+          "request_fields": {
+            "push_token": {
+              "type": "string",
+              "required": true,
+              "min_length": 16
+            },
+            "provider": {
+              "type": "string",
+              "enum": [
+                "fcm",
+                "webhook"
+              ],
+              "default": "fcm"
+            },
+            "platform": {
+              "type": "string",
+              "enum": [
+                "android",
+                "kmp",
+                "ios"
+              ],
+              "default": "android"
+            },
+            "topics": {
+              "type": "array<string>",
+              "description": "[\"all\"] ou liste des slugs cgt_event_type choisis"
+            },
+            "app_version": {
+              "type": "string",
+              "required": false
+            }
+          },
+          "success_status": 200,
+          "success_fields": [
+            "registered",
+            "device_id",
+            "provider",
+            "platform",
+            "topics",
+            "updated_utc"
+          ]
+        },
+        {
+          "id": "push_unregister",
+          "method": "POST",
+          "path": "/push/unregister",
+          "auth": "optional_header: X-CGT-App-Key (si manifest.requires_app_key == true)",
+          "content_type": "application/json",
+          "request_fields": {
+            "push_token": {
+              "type": "string",
+              "required": true
+            }
+          }
+        }
+      ],
+      "schemas": {
+        "EventDto": [
+          "id",
+          "slug",
+          "url",
+          "ics_url",
+          "title",
+          "excerpt",
+          "description_html",
+          "description_plain",
+          "start_local",
+          "end_local",
+          "start_iso",
+          "end_iso",
+          "start_utc",
+          "end_utc",
+          "timezone",
+          "is_all_day",
+          "formatted_date_box",
+          "status",
+          "audience",
+          "types",
+          "cover_image",
+          "location",
+          "attachment",
+          "registration",
+          "updated_utc"
+        ]
+      },
+      "fcm_push_contract": {
+        "android_notification_channel": "cgt_events",
+        "topics_format": "[\"all\"] ou slugs cgt_event_type retournés par /manifest et /types",
+        "data_payload_keys": {
+          "event_id": "string (\"0\" pour annonce générale)",
+          "notification_type": [
+            "new_event",
+            "reminder",
+            "cancelled",
+            "announcement"
+          ],
+          "slug": "string",
+          "url": "string",
+          "start_utc": "string ISO-8601 UTC",
+          "audience": [
+            "public",
+            "syndique"
+          ]
+        }
+      }
+    },
+    "cgt_wp_forms": {
+      "description": "Extension cgt-wp-forms — Formulaires Contact, Adhésion et Permanence (Onglet 4)",
+      "source_doc": "Ressources/docs/API_REST FORMULAIRE.md",
+      "base_url": "https://cgt-fha.fr/wp-json/ul-cgt/v1",
+      "auth_mobile_app": {
+        "source": "mobile_app",
+        "required_header": "X-CGT-App-Key",
+        "wp_nonce_required": false,
+        "pow_required": false,
+        "rate_limit": "IP hashée côté serveur"
+      },
+      "endpoints": [
+        {
+          "id": "submit_contact",
+          "method": "POST",
+          "path": "/forms/contact",
+          "content_type": "application/json",
+          "fields": {
+            "last_name": {
+              "type": "string",
+              "required": true,
+              "max_length": 100
+            },
+            "first_name": {
+              "type": "string",
+              "required": true,
+              "max_length": 100
+            },
+            "email": {
+              "type": "string",
+              "required": true,
+              "validation": "is_email"
+            },
+            "phone": {
+              "type": "string",
+              "required": false,
+              "digits": "6..15"
+            },
+            "subject": {
+              "type": "string",
+              "required": true,
+              "max_length": 180
+            },
+            "message": {
+              "type": "string",
+              "required": true,
+              "max_length": 8000
+            },
+            "send_copy": {
+              "type": "boolean",
+              "required": false,
+              "default": false
+            },
+            "rgpd_consent": {
+              "type": "boolean",
+              "required": true,
+              "must_be": true
+            }
+          }
+        },
+        {
+          "id": "submit_adhesion",
+          "method": "POST",
+          "path": "/forms/adhesion",
+          "content_type": "application/json",
+          "fields": {
+            "last_name": {
+              "type": "string",
+              "required": true,
+              "max_length": 100
+            },
+            "first_name": {
+              "type": "string",
+              "required": true,
+              "max_length": 100
+            },
+            "birth_date": {
+              "type": "string",
+              "required": false,
+              "format": "YYYY-MM-DD"
+            },
+            "address_street": {
+              "type": "string",
+              "required": true,
+              "max_length": 200
+            },
+            "address_zip": {
+              "type": "string",
+              "required": true,
+              "length": "4..12 alphanum/tirets"
+            },
+            "address_city": {
+              "type": "string",
+              "required": true,
+              "max_length": 120
+            },
+            "email": {
+              "type": "string",
+              "required": true,
+              "validation": "is_email"
+            },
+            "phone": {
+              "type": "string",
+              "required": true,
+              "digits": "6..15"
+            },
+            "status_pro": {
+              "type": "string",
+              "required": true,
+              "enum": [
+                "salarie_prive",
+                "fonction_publique",
+                "prive_emploi",
+                "retraite",
+                "etudiant_apprenti"
+              ]
+            },
+            "company_name": {
+              "type": "string",
+              "required_if": "status_pro in [\"salarie_prive\", \"fonction_publique\", \"etudiant_apprenti\"]"
+            },
+            "work_city": {
+              "type": "string",
+              "required": false,
+              "max_length": 120
+            },
+            "job_sector": {
+              "type": "string",
+              "required": false,
+              "max_length": 160
+            },
+            "has_cgt_union": {
+              "type": "string",
+              "required": false,
+              "enum": [
+                "oui",
+                "non",
+                "ne_sais_pas"
+              ],
+              "default": "ne_sais_pas"
+            },
+            "dues_mode": {
+              "type": "string",
+              "required": false,
+              "enum": [
+                "salaire",
+                "bareme_reduit"
+              ],
+              "default": "salaire"
+            },
+            "monthly_net_salary": {
+              "type": "number|string",
+              "required": false
+            },
+            "estimated_dues": {
+              "type": "number|string",
+              "required": false
+            },
+            "net_cost_after_tax": {
+              "type": "number|string",
+              "required": false,
+              "formula": "estimated_dues * 0.34"
+            },
+            "payment_mode": {
+              "type": "string",
+              "required": true,
+              "enum": [
+                "virement",
+                "cheque",
+                "especes"
+              ],
+              "note": "Aucun IBAN ni prélèvement"
+            },
+            "notes": {
+              "type": "string",
+              "required": false,
+              "max_length": 4000
+            },
+            "send_copy": {
+              "type": "boolean",
+              "required": false,
+              "default": false
+            },
+            "rgpd_consent": {
+              "type": "boolean",
+              "required": true,
+              "must_be": true
+            }
+          }
+        },
+        {
+          "id": "submit_permanence",
+          "method": "POST",
+          "path": "/forms/permanence",
+          "content_type": [
+            "multipart/form-data",
+            "application/json"
+          ],
+          "fields": {
+            "last_name": {
+              "type": "string",
+              "required": true,
+              "max_length": 100
+            },
+            "first_name": {
+              "type": "string",
+              "required": true,
+              "max_length": 100
+            },
+            "phone": {
+              "type": "string",
+              "required": true
+            },
+            "email": {
+              "type": "string",
+              "required": true,
+              "validation": "is_email"
+            },
+            "city": {
+              "type": "string",
+              "required": false
+            },
+            "company_name": {
+              "type": "string",
+              "required": true,
+              "max_length": 160
+            },
+            "company_size": {
+              "type": "string",
+              "required": true,
+              "enum": [
+                "tpe_moins_11",
+                "pme_11_49",
+                "etab_50_plus",
+                "fonction_publique"
+              ]
+            },
+            "has_cse": {
+              "type": "string",
+              "required": false,
+              "enum": [
+                "oui",
+                "non",
+                "ne_sais_pas"
+              ],
+              "default": "ne_sais_pas"
+            },
+            "is_unionized": {
+              "type": "string",
+              "required": false,
+              "enum": [
+                "oui",
+                "non"
+              ],
+              "default": "non"
+            },
+            "topic": {
+              "type": "string",
+              "required": true,
+              "enum": [
+                "licenciement_convocation",
+                "salaire_primes",
+                "conditions_harcelement",
+                "accident_maladie",
+                "contrat_rupture",
+                "creation_syndicat_cse",
+                "autre"
+              ]
+            },
+            "is_urgent": {
+              "type": "string",
+              "required": false,
+              "enum": [
+                "oui",
+                "non"
+              ],
+              "default": "non"
+            },
+            "urgent_date": {
+              "type": "string",
+              "required": false,
+              "format": "YYYY-MM-DD",
+              "note": "Utilisé si is_urgent = oui"
+            },
+            "message": {
+              "type": "string",
+              "required": true,
+              "max_length": 10000
+            },
+            "volunteer_ack": {
+              "type": "boolean",
+              "required": true,
+              "must_be": true,
+              "multipart_values": [
+                "1",
+                "true"
+              ]
+            },
+            "send_copy": {
+              "type": "boolean",
+              "required": false,
+              "default": false,
+              "note": "Les pièces jointes ne sont jamais renvoyées dans la copie"
+            },
+            "rgpd_consent": {
+              "type": "boolean",
+              "required": true,
+              "must_be": true
+            },
+            "attachments[]": {
+              "type": "file[]",
+              "required": false,
+              "max_files": 5,
+              "max_file_size_mb": 3,
+              "max_total_size_mb": 10,
+              "allowed_extensions": [
+                "pdf",
+                "jpg",
+                "jpeg",
+                "png",
+                "docx",
+                "odt"
+              ]
+            }
+          }
+        },
+        {
+          "id": "submit_form_alias",
+          "method": "POST",
+          "path": "/submit-form",
+          "content_type": [
+            "application/json",
+            "multipart/form-data"
+          ],
+          "accepted_types": [
+            "contact",
+            "adhesion",
+            "pre_adhesion",
+            "permanence"
+          ],
+          "note": "pre_adhesion est mappé automatiquement vers adhesion"
+        }
+      ],
+      "success_response": {
+        "status": 201,
+        "fields": [
+          "success",
+          "reference",
+          "form_type",
+          "source",
+          "submission_id",
+          "mail_sent",
+          "copy_sent",
+          "attachments_count",
+          "attachment_names",
+          "message"
+        ]
+      },
+      "error_codes": {
+        "400": [
+          "cgt_invalid_form_type",
+          "cgt_spam_detected",
+          "cgt_too_fast",
+          "cgt_challenge_expired",
+          "cgt_challenge_replayed",
+          "cgt_invalid_pow",
+          "cgt_too_many_files",
+          "cgt_empty_file",
+          "cgt_upload_failed"
+        ],
+        "401": [
+          "cgt_invalid_app_key"
+        ],
+        "403": [
+          "cgt_invalid_nonce"
+        ],
+        "413": [
+          "cgt_file_too_large",
+          "cgt_total_size_exceeded"
+        ],
+        "415": [
+          "cgt_forbidden_extension",
+          "cgt_forbidden_mime",
+          "cgt_invalid_file_signature"
+        ],
+        "422": {
+          "code": "cgt_validation_error",
+          "details_path": "data.errors"
+        },
+        "429": [
+          "cgt_rate_limited"
+        ]
+      }
+    }
+  }
+}
